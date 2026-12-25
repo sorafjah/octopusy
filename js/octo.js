@@ -57,6 +57,13 @@ export class Octo {
     }
     this.planted = true;
   }
+  // 歩く：遠くなった足から じゅんに 前へ
+  walk(cx, cy, n, proj, sx, sy, depth = .9) {
+    const tx = -n.y, ty = n.x; let moved = 0;
+    this.arms.forEach((A, k) => { const c = Math.sin(A.a), s = Math.cos(A.a), r = A.reach * this.S / .74, q = proj(cx + tx * c * r + sx * .5, cy + ty * c * r + sy * .5);
+      if (Math.hypot(A.foot.x - q.x, A.foot.y - q.y) > .62 + (k * 3 % 8) * .07) { A.foot.set(q.x, q.y, clamp(s * r, -depth, depth)); A.fd.set(tx * c, ty * c, s).normalize(); moved++; } });
+    return moved;
+  }
   shiftFeet(dx, dy) { for (const A of this.arms) { A.foot.x += dx; A.foot.y += dy; } }
   update(dt, st) {
     this.t += dt; const t = this.t, S = this.S; this.u.tm.value = t;

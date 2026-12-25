@@ -5,18 +5,18 @@
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <meta property="og:title" content="タコ、とぶ。"><meta property="og:description" content="引っぱって、はなすと、ポンッ。海の底から空をめざすタコの3Dアクション"><meta property="og:image" content="https://sorafjah.github.io/octopusy/ogp.jpg"><meta property="og:url" content="https://sorafjah.github.io/octopusy/"><meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap"><link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script></head>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","./js/octo.js":"./js/octo.js?v=2","./js/sky.js":"./js/sky.js?v=2","./js/fx.js":"./js/fx.js?v=2","./js/level.js":"./js/level.js?v=2","./js/flight.js":"./js/flight.js?v=2","./js/audio.js":"./js/audio.js?v=2","./js/geo.js":"./js/geo.js?v=2","./js/actors.js":"./js/actors.js?v=2"}}</script></head>
 <body data-mode="load"><canvas id="c"></canvas><div id="vg"></div><div id="fl"></div><div id="wipe"></div>
 <div id="hud"><div id="drops"><i></i><i></i><i></i><i></i></div><div id="pearls"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><button id="pz" aria-label="とめる"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button><div id="bar"><b></b></div><div id="chain"></div><div id="zone"></div><div id="tip"></div>
 <div id="hand"><svg viewBox="0 0 120 170"><path class="ln" d="M60 30V120" /><g class="fg"><circle cx="60" cy="30" r="17"/><path d="M52 34v44l-9-8c-6-5-14 2-9 9l20 27c4 6 9 8 16 8h10c11 0 17-7 17-18V72c0-9-12-10-13-2 0-9-12-10-13-2 0-8-12-9-12-1V34c0-9-13-9-13 0z" transform="translate(4 -4)"/></g></svg><p>下へ 引っぱって はなす</p></div></div>
 <section id="title"><h1><span>タコ、</span><span>とぶ。</span></h1><div class="ft"><p id="best"></p><button id="go" class="big">はじめる</button><div class="row"><button id="hw" class="sub">あそびかた</button><button id="sel" class="sub">とちゅうから</button><button class="sub snd">音 オン</button></div><div id="zs"></div></div></section>
 <section id="how" class="scroll"><h2>あそびかた</h2><div class="cards">
 <div class="card"><div class="im"><img src="img/how1.jpg" alt=""><svg viewBox="0 0 100 100"><g class="dr1"><circle cx="0" cy="0" r="7"/><circle cx="0" cy="0" r="11" class="ho"/></g></svg></div><h3><b>1</b>引っぱって はなす</h3><p>点々の ほうへ 飛んでいく。画面の どこを さわっても いい</p></div>
-<div class="card"><div class="im"><img src="img/how2.jpg" alt=""></div><h3><b>2</b>りくでは ペタッ</h3><p>かべにも 天井にも はりつく。そこから また 飛べる</p></div>
+<div class="card"><div class="im"><img src="img/how2.jpg" alt=""></div><h3><b>2</b>りくでは ペタッ</h3><p>かべにも 天井にも はりつく。押しつづけると、そっちへ 歩く</p></div>
 <div class="card"><div class="im"><img src="img/how3.jpg" alt=""><span class="dd"><i class="on"></i><i class="on"></i><i class="on"></i><i class="us"></i></span></div><h3><b>3</b>空中でも もう一回</h3><p>飛んでいる間は 時間が ゆっくり。水てきを 1こ 使う</p></div>
 <div class="card"><div class="im"><img src="img/how4.jpg" alt=""><span class="dd fu"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div><h3><b>4</b>水で まんたん</h3><p>落ちても、さいごに 入った水から やりなおせる</p></div></div><button id="hs" class="big">いこう</button></section>
 <section id="pause"><h2>ひとやすみ</h2><button id="rsm" class="big">つづける</button><div class="col"><button id="rst" class="sub">さいごの水まで もどる</button><button id="flk" class="sub"></button><button class="sub snd">音 オン</button><button id="qt" class="sub">タイトルへ</button></div></section>
 <section id="result"><div><p class="k">海の底から、空まで。</p><h2>タコ、凧になる。</h2></div><div class="ft"><ul id="rs"></ul><p id="rm"></p><button id="ag" class="big">もういちど</button><button id="ho" class="sub">タイトルへ</button></div></section>
 <div id="load">タコを おこしています</div>
 <script>addEventListener('error',function(e){var l=document.querySelector('#load');if(l&&!e.target.src?.includes('img/'))l.textContent=/webgl/i.test(e.message||'')?'この端末のブラウザでは 3Dを 表示できません':'よみこめませんでした。ページを 開きなおしてください'},true)</script>
-<script type="module" src="js/main.js"></script></body></html>
+<script type="module" src="js/main.js?v=2"></script></body></html>
