@@ -1,4 +1,4 @@
-@font-face{font-family:"Dela Gothic One";src:url(title.woff2?v=3) format("woff2");font-display:swap}
+@font-face{font-family:"Dela Gothic One";src:url(title.woff2?v=4) format("woff2");font-display:swap}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 :root{--f:"BIZ UDPGothic","Hiragino Maru Gothic ProN",sans-serif;--d:"Dela Gothic One","BIZ UDPGothic",sans-serif;--t:env(safe-area-inset-top);--b:env(safe-area-inset-bottom)}
 html,body{position:fixed;inset:0;overflow:hidden;background:#04182c;color:#fff;font-family:var(--f);touch-action:none;overscroll-behavior:none}
@@ -24,8 +24,9 @@ h1{font:400 min(23vw,15vh)/1.02 var(--d);display:flex;flex-direction:column;marg
 #hud{position:absolute;inset:0;pointer-events:none;display:none}[data-mode=play] #hud,[data-mode=kite] #hud,[data-mode=morph] #hud{display:block}
 #stat{position:absolute;left:16px;top:calc(16px + var(--t));display:flex;flex-direction:column;gap:9px}.st{display:flex;align-items:center;gap:10px}.st span{font-weight:700;font-size:12px;text-shadow:0 1px 3px #04182c,0 0 6px #04182c}.st em{font-style:normal}
 #life{display:flex;gap:4px}#life i{width:24px;height:22px}#life svg,.leg svg{display:block;width:100%;fill:rgba(5,22,48,.45);stroke:rgba(255,255,255,.6);stroke-width:2}#life i.on svg{fill:#ff4d6a;stroke:#fff}
+.star #drops i.on{background:#ffe066;border-color:#fff}
 #dropRow{display:none;height:30px}.land #dropRow{display:flex}#drops{display:flex;gap:9px;padding-left:2px}#drops i{width:24px;height:24px;box-shadow:0 1px 5px rgba(0,10,30,.35)}[data-mode=kite] #stat,[data-mode=kite] #bar{display:none}
-#pearls{display:flex;gap:4px}#pearls i{width:11px;height:11px;border-radius:50%;border:1.5px solid rgba(255,255,255,.6)}#pearls i.on{background:#ffe3f0;border-color:#fff;box-shadow:0 0 7px #ffb8dc}
+
 #pz{position:absolute;right:10px;top:calc(10px + var(--t));width:52px;height:52px;pointer-events:auto;padding:14px;border-radius:50%;background:rgba(5,22,48,.45)}#pz svg{display:block;width:100%}
 #bar{position:absolute;right:15px;top:calc(82px + var(--t));height:34vh;width:7px;border-radius:4px;background:rgba(5,22,48,.45)}#bar b{position:absolute;left:0;bottom:0;width:100%;border-radius:4px;background:#ff8a5c}#bar b:after{content:"";position:absolute;top:-8px;left:-5px;width:17px;height:17px;border-radius:50%;background:#ff5233;border:3px solid #fff}
 #chain{position:absolute;right:42px;top:calc(76px + var(--t));font:400 17px/1 var(--d);opacity:0;transition:opacity .3s;text-shadow:0 2px 0 rgba(5,22,48,.7);color:#fff;display:flex;align-items:baseline;gap:5px}#chain b{font-weight:400;font-size:54px;color:#ffe066}#chain.on{opacity:1}
