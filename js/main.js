@@ -6,7 +6,7 @@ import { Level, ZONES, sd } from './level.js';
 import { Flight } from './flight.js';
 import * as A from './audio.js';
 const S = A.S, $ = (q) => document.querySelector(q), V3 = THREE.Vector3, PI = Math.PI, clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t;
-const Q = new URLSearchParams(location.search), TEST = Q.has('test'), R = .5, G = 24, MAXD = 4;
+const Q = new URLSearchParams(location.search), TEST = Q.has('test'), R = .5, G = 24, MAXD = 4, MAXL = 3;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('octo_' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('octo_' + k, JSON.stringify(v)); } catch (e) { } } };
 const cv = $('#c'), re = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
 re.toneMapping = THREE.ACESFilmicToneMapping; re.toneMappingExposure = 1.12; re.shadowMap.enabled = true; re.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -27,12 +27,17 @@ const warn = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 40), new THREE.ShaderMa
 function setBolt(x, y0, y1) { const p = [], ix = []; let px = x; for (let i = 0; i <= 22; i++) { const y = lerp(y1, y0, i / 22); const w = .2 * (.5 + Math.random()); p.push(px - w, y, .3, px + w, y, .3); if (i) { const b = i * 2; ix.push(b - 2, b - 1, b, b - 1, b + 1, b); } px = x + (Math.random() - .5) * 1.1; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); bolt.geometry.dispose(); bolt.geometry = g; }
 
 // ===== 状態 =====
-let mode = 'load', T = 0, ts = 1, stop = 0, shake = 0, zoom = 0, W = 1, H = 1, halfH = 9, flick = store.get('flick', false), aim = null, hintT = 0, cx = 0, cy = 4, cvy = 0, wipe = null;
-const p = { x: 0, y: 1, vx: 0, vy: 0, st: 'home', n: { x: 0, y: 1 }, drops: MAXD }, run = { t: 0, chain: 0, best: 0, crab: 0, score: 0, pearls: [], zone: 0, from: 0 }, eel = { on: false, y: 12, x: 0, done: false, end: 0, roar: 0 }, st = { next: 5, x: 0, t: 0, ph: 0, gust: 0, gT: 6, rain: 0 };
+let over = 0, mode = 'load', T = 0, ts = 1, stop = 0, shake = 0, zoom = 0, W = 1, H = 1, halfH = 9, flick = store.get('flick', false), aim = null, hintT = 0, cx = 0, cy = 4, cvy = 0, wipe = null;
+const p = { x: 0, y: 1, vx: 0, vy: 0, st: 'home', n: { x: 0, y: 1 }, drops: MAXD, life: MAXL }, run = { t: 0, chain: 0, best: 0, crab: 0, score: 0, pearls: [], zone: 0, from: 0 }, eel = { on: false, y: 12, x: 0, done: false, end: 0, roar: 0 }, st = { next: 5, x: 0, t: 0, ph: 0, gust: 0, gT: 6, rain: 0 };
 let pearls = store.get('pearls', []), zoneMax = store.get('zone', 0), cp = { x: 0, y: 3 };
-const el = { hud: $('#hud'), dr: [...document.querySelectorAll('#drops i')], chain: $('#chain'), zn: $('#zone'), tip: $('#tip'), bar: $('#bar b'), pe: [...document.querySelectorAll('#pearls i')], fl: $('#fl'), wipe: $('#wipe') };
+const el = { hud: $('#hud'), dr: [...document.querySelectorAll('#drops i')], chain: $('#chain'), zn: $('#zone'), tip: $('#tip'), bar: $('#bar b'), pe: [...document.querySelectorAll('#pearls i')], li: [...document.querySelectorAll('#life i')], pn: $('#pn'), fl: $('#fl'), wipe: $('#wipe') };
 const setMode = (m) => { mode = m; document.body.dataset.mode = m; };
 function hudDrops() { el.dr.forEach((e, i) => e.classList.toggle('on', i < p.drops)); }
+function hudLife() { el.li.forEach((e, i) => e.classList.toggle('on', i < p.life)); }
+function hudPearls() { el.pn.textContent = pearls.length + '/8'; }
+function heal(n) { if (p.life < MAXL) { p.life = Math.min(MAXL, p.life + n); hudLife(); pop($('#life')); } }
+// いのちを 1つ へらす。0に なったら ゲームオーバー（true を返す）
+function damage() { p.life = Math.max(0, p.life - 1); hudLife(); pop($('#life'), 'no'); if (p.life === 1) tip('あと 1回！ カニを 食べると 回復', 2.2); if (p.life) return false; over = .001; p.stun = 99; p.inv = 99; aim = null; S.unstretch(); endChain(); tip(''); A.duck(.35); return true; }
 function pop(e, c = 'pop') { e.classList.remove(c); void e.offsetWidth; e.classList.add(c); }
 function flash(c, o = .6) { el.fl.style.transition = 'none'; el.fl.style.background = c; el.fl.style.opacity = o; requestAnimationFrame(() => { el.fl.style.transition = 'opacity .5s'; el.fl.style.opacity = 0; }); }
 function tip(t, s = 3.2) { el.tip.textContent = t; el.tip.classList.toggle('on', !!t); hintT = s; }
@@ -43,12 +48,13 @@ function refill(q) { if (p.drops < MAXD) { p.drops = q ? Math.min(MAXD, p.drops 
 
 function zone(i, quiet) {
   if (i <= run.zone && !quiet) return; run.zone = i; zoneMax = Math.max(zoneMax, i); store.set('zone', zoneMax); const z = ZONES[i]; A.music(z.bgm); if (ZONES[i + 1]) setTimeout(() => A.preload(ZONES[i + 1].bgm), 9000);
+  if (!quiet) heal(MAXL);
   el.zn.innerHTML = `<b>${z.n}</b><span>${z.s}</span>`; pop(el.zn, 'show'); if (i) S.zone();
 }
 function start(i) {
   L.reset(); octo.root.visible = true; if (octo.root.parent !== scene) scene.add(octo.root); octo.first = true; Object.assign(run, { t: 0, chain: 0, best: 0, crab: 0, score: 0, pearls: [], zone: i, from: i, k: 0 }); Object.assign(eel, { on: false, y: 12, done: i > 0, end: 0 }); Object.assign(st, { next: 6, ph: 0, gT: 8, gust: 0, rain: 0 }); L.eel.visible = false; endChain();
   for (const it of L.items) if (it.k === 'pearl' && pearls.includes(it.id)) { it.on = true; } el.pe.forEach((e, k) => e.classList.toggle('on', pearls.includes(k)));
-  p.drops = MAXD; tip(''); p.inv = 0; p.stun = 0; p.vx = p.vy = 0; p.solid = null; p.ign = null; p.breach = i > 0; p.camo = 0; p.tk = null; p.cr = 0; hudDrops(); aim = null; wipe = null; el.wipe.style.display = 'none'; $('#hand').classList.remove('on');
+  p.drops = MAXD; tip(''); p.inv = 0; p.stun = 0; p.vx = p.vy = 0; p.solid = null; p.ign = null; p.breach = i > 0; p.camo = 0; p.tk = null; p.cr = 0; p.life = MAXL; over = 0; run.cont = 0; hudLife(); hudPearls(); hudDrops(); aim = null; wipe = null; el.wipe.style.display = 'none'; $('#hand').classList.remove('on');
   if (i === 0) { p.st = 'home'; p.x = 0; p.y = 2.6; cp = { x: 0, y: 3.4 }; } else { const z = ZONES[i]; p.x = z.cp[0]; p.y = z.cp[1]; p.st = 'air'; cp = { x: p.x, y: p.y }; if (i === 2) cp.tank = 1; }
   cx = p.x * .5; cy = p.y + 3; cvy = 0; setMode('play'); zone(i, true); hint = 0; if (i === 0) $('#hand').classList.add('on'); A.duck(1);
 }
@@ -90,10 +96,10 @@ function crawl(dt) {
   if (octo.walk(p.cx, p.cy, p.n, proj(s), p.crx, p.cry)) { if (T - (p.stp || 0) > .11) { p.stp = T; S.step(); } }
 }
 function hurt(t, nx = 0, ny = 1) {
-  if (p.inv > 0 || wipe) return; p.inv = 1.3; p.stun = .42; aim = null; S.unstretch(); endChain(); stop = .09; shake = .5; vib(40); octo.u.flash.value.set(t === 'zap' ? '#e8f4ff' : '#ff5040'); octo.u.flashK.value = .85; t === 'zap' ? S.zap() : S.hurt(); fx.burst(2, p.x, p.y, 16, 7, .5, .5, t === 'zap' ? ['#fff27a', '#ffffff'] : ['#ff8a6a', '#ffffff']);
-  if (p.st === 'stuck') { p.ign = p.solid; p.ignT = .3; } p.st = L.water(p.x, p.y, sky) ? 'water' : 'air'; p.vx = nx * 8; p.vy = ny * 8 + (p.st === 'air' ? 4 : 0); octo.planted = false; if (p.st === 'air') { if (p.drops <= 0) return respawn('ひからびた〜'); p.drops--; hudDrops(); }
+  if (p.inv > 0 || wipe || over) return; p.inv = 1.3; p.stun = .42; aim = null; S.unstretch(); endChain(); stop = .09; shake = .5; vib(40); octo.u.flash.value.set(t === 'zap' ? '#e8f4ff' : '#ff5040'); octo.u.flashK.value = .85; t === 'zap' ? S.zap() : S.hurt(); fx.burst(2, p.x, p.y, 16, 7, .5, .5, t === 'zap' ? ['#fff27a', '#ffffff'] : ['#ff8a6a', '#ffffff']);
+  if (p.st === 'stuck') { p.ign = p.solid; p.ignT = .3; } p.st = L.water(p.x, p.y, sky) ? 'water' : 'air'; p.vx = nx * 8; p.vy = ny * 8 + (p.st === 'air' ? 4 : 0); octo.planted = false; if (damage()) return; if (p.st === 'air') { if (p.drops <= 0) return respawn('ひからびた〜'); p.drops--; hudDrops(); }
 }
-function respawn(msg) { if (wipe) return; wipe = { t: 0, d: 0 }; aim = null; S.unstretch(); tip(msg, 1.8); endChain(); }
+function respawn(msg) { if (wipe || over) return; wipe = { t: 0, d: 0 }; aim = null; S.unstretch(); tip(msg, 1.8); endChain(); }
 const o1 = {};
 function step(dt) {
   if (p.inv > 0) p.inv -= dt; if (p.stun > 0) p.stun = Math.max(0, p.stun - dt); p.lt = (p.lt || 0) + dt; if (p.ignT > 0) { p.ignT -= dt; if (p.ignT <= 0) p.ign = null; } if (p.homeT) p.homeT = Math.max(0, p.homeT - dt);
@@ -127,9 +133,9 @@ function touch(dt) {
   const v = Math.hypot(p.vx, p.vy), fast = v > 8.5 || (p.lt < .5 && v > 4);
   L.beads.forEach((b, i) => { if (b.on && Math.abs(b.y - p.y) < 1 && Math.hypot(b.x - p.x, b.y - p.y) < 1) { L.hideBead(i); run.bi = T - (run.bt || 0) < 1.1 ? run.bi + 1 : 0; run.bt = T; run.score += 2; S.bead(run.bi); fx.burst(2, b.x, b.y, 5, 3, .32, .4, [b.y < SEA ? '#fff08a' : '#9feaff', '#ffffff']); } });
   for (const i of L.items) { if (!i.on || Math.hypot(i.x - p.x, i.y - p.y) > i.r + .55) continue; i.on = false; i.m.visible = false; const k = chain(i.x, i.y);
-    if (i.k === 'crab') { run.crab++; S.chomp(k); refill(1); octo.inflate(6); octo.munch = .4; fx.burst(7, i.x, i.y, 14, 6, .22, .7, ['#ffc226', '#e8912a', '#fff0c0'], { g: -14 }); stop = Math.max(stop, .035); }
+    if (i.k === 'crab') { run.crab++; S.chomp(k); refill(1); heal(1); octo.inflate(6); octo.munch = .4; fx.burst(7, i.x, i.y, 14, 6, .22, .7, ['#ffc226', '#e8912a', '#fff0c0'], { g: -14 }); stop = Math.max(stop, .035); }
     else if (i.k === 'jar') { S.smash(k); const c = i.kind === 'jar' ? ['#b8683f', '#d98a58', '#f1e3c4'] : i.kind === 'barrel' ? ['#a8713f', '#8a5a30', '#5a5f70'] : ['#f3f6f7', '#3f93c9', '#7fa6c4']; fx.burst(7, i.x, i.y, 26, 9, .38, .95, c, { g: -22, d: .7 }); fx.burst(2, i.x, i.y, 12, 6, .5, .6, ['#ffe66b', '#ffffff']); refill(1); stop = Math.max(stop, .055); shake = Math.max(shake, .22); vib(14); }
-    else { S.pearl(); if (!pearls.includes(i.id)) { pearls = [...pearls, i.id]; store.set('pearls', pearls); } run.pearls.push(i.id); el.pe[i.id].classList.add('on'); pop($('#pearls')); fx.burst(2, i.x, i.y, 30, 7, .6, 1.1, ['#ffd0ea', '#ffffff', '#c8e8ff']); stop = .12; tip(`しんじゅ ゲット！ ${pearls.length} / 8`, 2.4); refill(); } }
+    else { S.pearl(); if (!pearls.includes(i.id)) { pearls = [...pearls, i.id]; store.set('pearls', pearls); } run.pearls.push(i.id); hudPearls(); el.pe[i.id].classList.add('on'); pop($('#pearls')); fx.burst(2, i.x, i.y, 30, 7, .6, 1.1, ['#ffd0ea', '#ffffff', '#c8e8ff']); stop = .12; tip(`しんじゅ ゲット！ ${pearls.length} / 8`, 2.4); refill(); } }
   if (p.st === 'air' || p.st === 'water') for (const r of L.rings) if (!r.cd && Math.hypot(r.x - p.x, r.y - p.y) < 1.35) { r.cd = 1; const s = p.st === 'water' ? 17 : 20; p.vx = Math.cos(r.a) * s; p.vy = Math.sin(r.a) * s; S.ring(chain(r.x, r.y, '#8ff7ff')); octo.squash(12); refill(1); p.lt = 0; zoom = -.8; fx.burst(2, r.x, r.y, 20, 8, .5, .7, ['#8ff7ff', '#ffffff']); vib(12); }
   for (const f of L.foes) {
     if (f.dead) { f.dead -= dt; if (f.k === 'gull') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy -= 14 * dt; f.m.position.set(f.x, f.y, 0); f.m.rotation.z += dt * 12; if (f.dead <= 0) { f.dead = 0; f.x = f.x0; f.y = f.y0; } } continue; }
@@ -147,7 +153,7 @@ function eelStep(dt) {
   const e = eel, g = L.eel; e.t = (e.t || 0) + dt;
   if (e.end) { e.end += dt; e.y = e.end < 2.2 ? 45.3 + Math.sin(e.end * 34) * .1 * Math.max(0, 1.2 - e.end) : e.y - dt * 12; g.userData.set(.12, 0); if (e.end > 5) { e.on = false; e.done = true; g.visible = false; } }
   else { const gap = p.y - e.y; e.y += (4.9 + Math.max(0, gap - 9.5) * 1.6) * dt; e.x = lerp(e.x, clamp(p.x, -2.4, 2.4), 1 - Math.exp(-dt * 2)); const d = Math.hypot(p.x - e.x, p.y - (e.y + 2.2)); g.userData.set(clamp(1 - (d - 1.5) / 5, .12, 1) * .75 + Math.sin(e.t * 7) * .06, 0); e.roar -= dt; if (e.roar <= 0) { e.roar = 2.6; if (gap < 9) S.roar(); } if (gap < 8) shake = Math.max(shake, .07); if (Math.random() < dt * 14) fx.add(0, e.x + (Math.random() - .5) * 2, e.y + 1, .4, 0, 2, 0, .4, 1.2, '#dff8ff', { g: 2 });
-    if (d < 1.45 && !wipe) { S.bite(); shake = .8; vib(60); octo.root.visible = false; respawn('パクッ！ ……ペッ'); e.on = false; g.visible = false; } else if (e.y > 45.2) { e.end = .01; S.bite(); S.smash(4); shake = 1; vib(50); tip('ガツン！ ウツボは つっかえた', 2.6); fx.burst(7, 0, 47.5, 34, 9, .5, 1.3, ['#6b5a86', '#8f7fb0', '#c8b8a0'], { g: -6 }); fx.burst(0, 0, 47, 40, 7, .4, 1.6, '#eafcff', { g: 4 }); A.duck(1); } }
+    if (d < 1.45 && !wipe && !over) { S.bite(); shake = .8; vib(60); octo.root.visible = false; if (!damage()) respawn('パクッ！ ……ペッ'); e.on = false; g.visible = false; } else if (e.y > 45.2) { e.end = .01; S.bite(); S.smash(4); shake = 1; vib(50); tip('ガツン！ ウツボは つっかえた', 2.6); fx.burst(7, 0, 47.5, 34, 9, .5, 1.3, ['#6b5a86', '#8f7fb0', '#c8b8a0'], { g: -6 }); fx.burst(0, 0, 47, 40, 7, .4, 1.6, '#eafcff', { g: 4 }); A.duck(1); } }
   g.position.set(lerp(e.x, 0, e.end ? 1 : 0), e.y, -.2); g.rotation.z = Math.sin(e.t * 4) * .1 * (e.end ? .2 : 1); g.rotation.y = .45;
 }
 function storm(dt) {
@@ -156,11 +162,11 @@ function storm(dt) {
   st.gT -= dt; if (st.gT < 0) { if (!st.gust) { st.gust = (Math.random() > .5 ? 1 : -1) * 8; st.gT = 2.2; S.wind(); } else { st.gust = 0; st.gT = 5 + Math.random() * 3; } }
   st.next -= dt; if (st.ph === 0 && st.next < 0) { st.ph = 1; st.t = 1.15; st.x = clamp(p.x + (Math.random() - .5) * 1.4, -5.5, 5.5); } if (st.ph) { st.t -= dt; warn.visible = st.ph === 1; warn.position.set(st.x, cy, .2); warn.material.uniforms.k.value = 1 - st.t; if (st.ph === 1 && st.t < 0) { st.ph = 2; st.t = .3; setBolt(st.x, cy - 16, cy + 16); bolt.visible = true; sky.flash = 1.2; S.thunder(); shake = .6; if (Math.abs(p.x - st.x) < 1 && p.st !== 'pipe') hurt('zap', Math.sign(p.x - st.x) || 1, .3); } else if (st.ph === 2) { bolt.material.opacity = Math.max(0, st.t / .3); if (st.t < 0) { st.ph = 0; bolt.visible = false; st.next = 3.6 + Math.random() * 2.6; } } }
 }
-function toKite() { if (mode !== 'play') return; setMode('morph'); aim = null; S.unstretch(); S.kite(); vib(80); run.k9 = 0; stop = 0; p.vx = p.vy = 0; el.fl.style.transition = 'opacity 1.4s'; el.fl.style.background = '#fff'; el.fl.style.opacity = 1; L.kite.visible = true; setTimeout(beginFlight, TEST ? 0 : 1500); A.music('kirakira', 2.4); A.muffle(18000); }
+function toKite() { if (mode !== 'play' || over) return; setMode('morph'); aim = null; S.unstretch(); S.kite(); vib(80); run.k9 = 0; stop = 0; p.vx = p.vy = 0; el.fl.style.transition = 'opacity 1.4s'; el.fl.style.background = '#fff'; el.fl.style.opacity = 1; L.kite.visible = true; setTimeout(beginFlight, TEST ? 0 : 1500); A.music('kirakira', 2.4); A.muffle(18000); }
 function beginFlight() { tip(''); warn.visible = bolt.visible = false; run.zone = 4; zoneMax = 4; store.set('zone', 4); if (!fl) { fl = new Flight(env); fl.onEnd = finish; fl.onRing = (k) => { vib(10); el.chain.innerHTML = `<b>${k}</b>れんぞく`; el.chain.classList.add('on'); pop(el.chain); }; } fl.start(octo, W / H); setMode('kite'); el.zn.innerHTML = '<b>タコ、凧に なった！</b><span>ゆびを すべらせて 金の輪へ</span>'; pop(el.zn, 'show'); el.fl.style.transition = 'opacity 1.6s'; el.fl.style.opacity = 0; }
 function finish() {
   setMode('result'); el.chain.classList.remove('on'); const full = run.from === 0, bt = store.get('best', 0), nb = full && (!bt || run.t < bt); if (nb) store.set('best', Math.round(run.t)); const m = (s) => `${Math.floor(s / 60)}分${String(Math.floor(s % 60)).padStart(2, '0')}秒`;
-  $('#rs').innerHTML = `${run.from < 4 ? `<li><span>かかった時間</span><b>${m(run.t)}${nb ? '<em>新記録</em>' : ''}</b></li><li><span>食べた カニ</span><b>${run.crab}</b></li><li><span>最高れんぞく</span><b>${run.best}</b></li>` : ''}<li><span>金の輪</span><b>${fl.got} / ${fl.rings.length}</b></li><li><span>しんじゅ（ぜんぶで）</span><b>${pearls.length} / 8</b></li>`; $('#rm').textContent = pearls.length >= 8 ? '8つの しんじゅ、ぜんぶ あつめた！' : `しんじゅが あと ${8 - pearls.length}つ、どこかに かくれている`; S.pearl();
+  $('#rs').innerHTML = (run.cont ? `<li><span>コンティニュー</span><b>${run.cont}回</b></li>` : '') + `${run.from < 4 ? `<li><span>かかった時間</span><b>${m(run.t)}${nb ? '<em>新記録</em>' : ''}</b></li><li><span>食べた カニ</span><b>${run.crab}</b></li><li><span>最高れんぞく</span><b>${run.best}</b></li>` : ''}<li><span>金の輪</span><b>${fl.got} / ${fl.rings.length}</b></li><li><span>しんじゅ（ぜんぶで）</span><b>${pearls.length} / 8</b></li>`; $('#rm').textContent = pearls.length >= 8 ? '8つの しんじゅ、ぜんぶ あつめた！' : `しんじゅが あと ${8 - pearls.length}つ、どこかに かくれている`; S.pearl();
 }
 
 // ===== え =====
@@ -187,7 +193,8 @@ function frame(dt) {
   if (mode === 'kite') { fl.update(dt); return; }
   if (mode === 'result') { fl.t = Math.min(fl.t, LEN9); fl.done = true; fl.update(dt); return; }
   if (mode === 'title' || mode === 'how') { titleT += dt; Object.assign(p, { st: 'home', x: 0, y: 2.6, vx: 0, vy: 0, inv: 0, stun: 0 }); L.update(T, dt, cy, sky, fx); drawOcto(dt); fx.update(dt); if (Math.random() < dt * 3) fx.add(0, .3 + (Math.random() - .5), 2.6, .3, 0, 1.4, 0, .24, 3, '#e6fbff', { g: 1.2, d: 1 }); const hh = halfH * .8, D = hh / Math.tan(23 * PI / 180); cx = 0; cy = 3.9 + Math.sin(T * .3) * .12; camera.d = D; cam.position.set(Math.sin(T * .22) * 1.1, cy, D); cam.lookAt(0, cy, 0); sky.update(cam.position, dt); sky.sun.position.set(6, 17, 11); sky.sun.target.position.set(0, 4, 0); lamp.position.set(1, 4, 4); lamp.intensity = 34; snow.visible = true; rain.visible = false; return; }
-  if (mode === 'pause') return;
+  if (mode === 'pause' || mode === 'over') return;
+  if (over) { over += dt; if (over > 1.1) { over = 0; showOver(); return; } }
   if (stop > 0) { stop -= dt; ts = .03; } else { const a = aim && power(); let want = a ? (p.st === 'air' ? (p.drops ? .07 : 1) : p.st === 'water' ? .22 : p.st === 'hook' ? .5 : 1) : 1; if (p.slow > 0) { p.slow -= dt; want = Math.min(want, .32); } ts = lerp(ts, want, 1 - Math.exp(-dt * (want < ts ? 30 : 22))); }
   const sdt = dt * ts; if (mode === 'morph') { p.x = lerp(p.x, L.kiteAt[0], .08); p.y = lerp(p.y, L.kiteAt[1] - .6, .08); p.st = 'air'; } else {
     if (p.st !== 'home') run.t += dt; if (run.chainT > 0) { run.chainT -= sdt * (p.st === 'stuck' ? 1 : .8); if (run.chainT <= 0) endChain(); }
@@ -209,6 +216,9 @@ addEventListener('pointermove', (e) => { if (!aim || aim.id !== e.pointerId) ret
 const up = (e) => { if (!aim || aim.id !== e.pointerId) return; if (mode === 'play' && e.type === 'pointerup') { const a = power(); S.unstretch(); if (a) launch(a); } aim = null; S.unstretch(); };
 addEventListener('pointerup', up); addEventListener('pointercancel', up); for (const t of ['touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(t, (e) => { if (e.target.closest && e.target.closest('.scroll')) return; e.preventDefault(); }, { passive: false });
 const on = (q, f) => document.querySelectorAll(q).forEach((b) => b.addEventListener('click', (e) => { A.init(); S.ui(); f(e); }));
+function showOver() { setMode('over'); warn.visible = bolt.visible = false; $('#om').innerHTML = `${ZONES[Math.min(run.zone, 3)].n}<br>しんじゅ ${pearls.length} / 8`; }
+function cont() { run.cont++; p.life = MAXL; hudLife(); p.stun = 0; p.inv = 0; st.ph = 0; st.next = 4; setMode('play'); A.duck(1); last = 0; respawn('コンティニュー！'); }
+on('#ct', cont); on('#os', () => go(run.from)); on('#oq', () => { A.duck(1); title(); });
 const go = (i) => { if (i === 4) { run.from = 4; Object.assign(run, { t: 0, crab: 0, best: 0, chain: 0 }); A.music('kirakira'); beginFlight(); } else start(i); };
 function title() { setMode('title'); A.music('yuttari'); A.muffle(18000); if (octo.root.parent !== scene) scene.add(octo.root); octo.root.visible = true; octo.first = true; octo.u.glow.value = 0; L.eel.visible = false; warn.visible = bolt.visible = false; const b = store.get('best', 0); $('#best').textContent = b ? `ベスト ${Math.floor(b / 60)}分${String(b % 60).padStart(2, '0')}秒 ・ しんじゅ ${pearls.length}/8` : ''; $('#sel').style.display = zoneMax > 0 ? '' : 'none'; $('#zs').innerHTML = ZONES.slice(0, zoneMax + 1).map((z, i) => `<button data-z="${i}">${z.n}</button>`).join(''); L.reset(); }
 let after = null; on('#go', () => { if (!store.get('seen', false)) { after = () => go(0); setMode('how'); } else go(0); }); on('#hw', () => { after = null; setMode('how'); }); on('#hs', () => { store.set('seen', true); after ? after() : title(); });
